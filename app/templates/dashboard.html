@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="stat-grid">
+    <div class="stat-card"><h3>{{ stats.get('volunteer_count', 0) }}</h3><p>在岗志愿者</p></div>
+    <div class="stat-card"><h3>{{ stats.get('pending_count', 0) }}</h3><p>待审核</p></div>
+    <div class="stat-card"><h3>{{ stats.get('activity_count', 0) }}</h3><p>进行中活动</p></div>
+    <div class="stat-card"><h3>{{ stats.get('registration_count', 0) }}</h3><p>报名总数</p></div>
+    <div class="stat-card"><h3>{{ stats.get('total_hours', 0) }}</h3><p>累计服务时长(h)</p></div>
+    <div class="stat-card"><h3>{{ stats.get('record_volunteer_count', 0) }}</h3><p>有记录志愿者</p></div>
+</div>
+<div class="panel">
+    <h3>管理快捷入口</h3>
+    <p style="color:#78909c;">发布活动、审核志愿者、查看服务记录与评价反馈</p>
+    <div style="margin-top:12px;">
+        <a href="/admin/volunteers" class="layui-btn layui-btn-sm layui-bg-blue">志愿者审核</a>
+        <a href="/admin/organizers" class="layui-btn layui-btn-sm">组织方审核</a>
+        <a href="/admin/records" class="layui-btn layui-btn-sm layui-btn-primary">服务记录</a>
+    </div>
+</div>
+{% end %}

@@ -1,0 +1,25 @@
+{% extends "../layout.html" %}
+{% block content %}
+{% if profile and profile.get('audit_status') == 0 %}
+<div class="panel" style="border-color:#ffb74d;background:#fff8e1;">您的组织方注册申请正在审核中，审核通过后可发布志愿活动。</div>
+{% elif profile and profile.get('audit_status') == 2 %}
+<div class="panel" style="border-color:#ef5350;background:#ffebee;">组织方审核未通过：{{ profile.get('audit_opinion') or '请联系管理员' }}</div>
+{% else %}
+<div class="stat-grid">
+    <div class="stat-card"><h3>{{ activity_total or 0 }}</h3><p>已发布活动</p></div>
+    <div class="stat-card"><h3>{{ profile.get('org_name') or '-' }}</h3><p>组织名称</p></div>
+</div>
+<div class="panel">
+    <h3>我发布的活动</h3>
+    <table class="layui-table"><thead><tr><th>活动</th><th>时间</th><th>地点</th><th>报名</th><th>状态</th></tr></thead><tbody>
+    {% for a in activities %}
+    <tr><td>{{ a.get('name') }}</td><td>{{ a.get('activity_time') }}</td><td>{{ a.get('location') }}</td><td>{{ a.get('current_count') }}/{{ a.get('recruit_count') }}</td>
+    <td>{% if a.get('status') == 1 %}进行中{% elif a.get('status') == 2 %}已取消{% else %}已结束{% end %}</td></tr>
+    {% end %}
+    </tbody></table>
+    <a href="/organizer/activities" class="layui-btn layui-btn-sm layui-bg-blue">发布/管理活动</a>
+    <a href="/organizer/registrations" class="layui-btn layui-btn-sm">查看报名志愿者</a>
+    <a href="/organizer/evaluations" class="layui-btn layui-btn-sm layui-btn-primary">评价志愿者</a>
+</div>
+{% end %}
+{% end %}

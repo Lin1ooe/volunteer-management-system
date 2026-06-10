@@ -1,0 +1,85 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <table class="layui-table">
+        <thead><tr><th>活动</th><th>时间</th><th>地点</th><th>报名时间</th><th>审核状态</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    function auditStatusText(r){
+        var status=r.audit_status||0;
+        if(status===0) return '<span style="color:#ff9800;">待审核</span>';
+        if(status===1) return '<span style="color:#4caf50;">已通过</span>';
+        if(status===2) return '<span style="color:#f44336;">已拒绝</span>';
+        return '-';
+    }
+    function statusText(r){
+        if(r.status===0) return '已取消';
+        if(r.audit_status===2) return '报名已拒绝';
+        if(r.checkin_status===2) return '已签退';
+        if(r.checkin_status===1) return '已签到待签退';
+        if(r.activity_status===2) return '活动已取消';
+        if(r.activity_status===0) return '活动已结束';
+        if(r.audit_status===0) return '待审核';
+        return '已报名';
+    }
+    function load(){
+        $.get('/api/registration', function(res){
+            if(res.code!==0){ $('#tbody').html('<tr><td colspan="7">'+(res.msg||'加载失败')+'</td></tr>'); return; }
+            var html='';
+            (res.data||[]).forEach(function(r){
+                var btns='';
+                if(r.status===1){
+                    if(r.activity_status===1 && r.audit_status===1){
+                        if(r.checkin_status===0){
+                            btns+='<button class="layui-btn layui-btn-xs layui-bg-blue" onclick="checkin('+r.activity_id+')">签到</button> ';
+                            btns+='<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="cancelReg('+r.activity_id+')">取消报名</button>';
+                        } else if(r.checkin_status===1){
+                            btns+='<button class="layui-btn layui-btn-xs layui-btn-warm" onclick="checkout('+r.activity_id+')">签退</button>';
+                        }
+                    } else if(r.audit_status===0){
+                        btns+='<span style="color:#90a4ae;">审核中...</span>';
+                    } else if(r.audit_status===2){
+                        if(r.activity_status===1){
+                            btns+='<button class="layui-btn layui-btn-xs" onclick="reapply('+r.activity_id+')">重新报名</button>';
+                        }
+                    }
+                }
+                html+='<tr><td>'+r.activity_name+'</td><td>'+r.activity_time+'</td><td>'+r.location+'</td>'
+                    +'<td>'+r.register_at+'</td><td>'+auditStatusText(r)+'</td><td>'+statusText(r)+'</td><td>'+btns+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="7">暂无报名</td></tr>');
+        }, 'json');
+    }
+    window.cancelReg=function(aid){
+        layer.confirm('确定取消报名？', function(idx){
+            $.post('/api/registration', {action:'cancel', activity_id:aid, _xsrf:xsrf}, function(res){
+                layer.msg(res.msg); if(res.code===0) load();
+            }, 'json');
+            layer.close(idx);
+        });
+    };
+    window.reapply=function(aid){
+        $.post('/api/registration', {activity_id:aid, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg); if(res.code===0) load();
+        }, 'json');
+    };
+    window.checkin=function(aid){
+        $.post('/api/checkin', {action:'checkin', activity_id:aid, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg); if(res.code===0) load();
+        }, 'json');
+    };
+    window.checkout=function(aid){
+        $.post('/api/checkin', {action:'checkout', activity_id:aid, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg); if(res.code===0) load();
+        }, 'json');
+    };
+    load();
+});
+</script>
+{% end %}

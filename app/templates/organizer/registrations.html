@@ -1,0 +1,115 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>报名与签到管理</h3>
+    <p style="color:#78909c;margin-bottom:12px;">选择活动查看报名名单及签到情况</p>
+    <select id="activitySelect" class="layui-input" style="width:360px;display:inline-block;">
+        <option value="">请选择活动</option>
+    </select>
+    <button class="layui-btn layui-btn-sm layui-bg-blue" onclick="loadAll()">查询</button>
+    <button class="layui-btn layui-btn-sm" onclick="loadPending()">待审核</button>
+    <div id="summary" style="margin:12px 0;color:#546e7a;"></div>
+    <table class="layui-table">
+        <thead><tr><th>志愿者</th><th>手机</th><th>编号</th><th>技能</th><th>服务意向</th><th>报名时间</th><th>审核状态</th><th>签到</th><th>签退</th><th>时长</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var currentAid=0;
+    function loadActivities(){
+        $.get('/api/activity', function(res){
+            if(res.code!==0) return;
+            var html='<option value="">请选择活动</option>';
+            (res.data.list||[]).forEach(function(a){
+                html+='<option value="'+a.id+'">'+a.name+'（'+a.activity_time+'）</option>';
+            });
+            $('#activitySelect').html(html);
+        });
+    }
+    function auditStatusText(s){
+        if(s===0) return '<span style="color:#ff9800;">待审核</span>';
+        if(s===1) return '<span style="color:#4caf50;">已通过</span>';
+        if(s===2) return '<span style="color:#f44336;">已拒绝</span>';
+        return '-';
+    }
+    function renderRows(regs, chks){
+        var chkMap={};
+        chks.forEach(function(c){ chkMap[c.volunteer_id]=c; });
+        var pending=0, approved=0, rejected=0, signed=0, checkedOut=0;
+        var html='';
+        regs.forEach(function(r){
+            if(r.status!==1) return;
+            var c=chkMap[r.volunteer_id];
+            if(c){ signed++; if(c.check_out_status===1) checkedOut++; }
+            if(r.audit_status===0) pending++;
+            else if(r.audit_status===1) approved++;
+            else rejected++;
+            var st='未签到';
+            if(c&&c.check_out_status===1) st='已签退';
+            else if(c) st='待签退';
+            var btns='';
+            if(r.audit_status===0){
+                btns+='<button class="layui-btn layui-btn-xs" onclick="doAudit('+r.id+',1)">通过</button> ';
+                btns+='<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="doAudit('+r.id+',2)">拒绝</button>';
+            }
+            html+='<tr><td>'+r.volunteer_name+'</td><td>'+r.phone+'</td><td>'+(r.volunteer_no||'-')+'</td>'
+                +'<td>'+(r.skills||'-')+'</td><td>'+(r.service_intent||'-')+'</td><td>'+r.register_at+'</td>'
+                +'<td>'+auditStatusText(r.audit_status)+'</td>'
+                +'<td>'+(c?c.checkin_at:'-')+'</td><td>'+(c&&c.checkout_at?c.checkout_at:'-')+'</td>'
+                +'<td>'+(c&&c.check_out_status===1?(c.service_hours||0)+'h':'-')+'</td><td>'+btns+'</td></tr>';
+        });
+        $('#summary').html('待审核 '+pending+' · 已通过 '+approved+' · 已拒绝 '+rejected+' · 已签到 '+signed+' · 已签退 '+checkedOut);
+        $('#tbody').html(html||'<tr><td colspan="11">该活动暂无报名</td></tr>');
+    }
+    window.loadAll=function(){
+        currentAid=$('#activitySelect').val();
+        if(!currentAid){ layer.msg('请先选择活动'); return; }
+        $.when(
+            $.get('/api/registration?activity_id='+currentAid),
+            $.get('/api/checkin?activity_id='+currentAid)
+        ).done(function(regRes, chkRes){
+            var regs=(regRes[0].code===0?regRes[0].data:[])||[];
+            var chks=(chkRes[0].code===0?chkRes[0].data:[])||[];
+            renderRows(regs, chks);
+        });
+    };
+    window.loadPending=function(){
+        currentAid=$('#activitySelect').val();
+        if(!currentAid){ layer.msg('请先选择活动'); return; }
+        $.get('/api/registration?action=pending&activity_id='+currentAid, function(res){
+            if(res.code!==0){ layer.msg(res.msg); return; }
+            renderRows(res.data||[], []);
+        });
+    };
+    window.doAudit=function(rid, status){
+        var title=status===1?'确认通过该志愿者报名？':'填写拒绝原因';
+        if(status===2){
+            layer.prompt({title:title, formType:2}, function(opinion, index){
+                submitAudit(rid, status, opinion);
+                layer.close(index);
+            });
+        } else {
+            submitAudit(rid, status, '');
+        }
+    };
+    function submitAudit(rid, status, opinion){
+        $.post('/api/registration', {
+            action:'audit',
+            activity_id:currentAid,
+            registration_id:rid,
+            status:status,
+            opinion:opinion,
+            _xsrf:xsrf
+        }, function(res){
+            layer.msg(res.msg);
+            if(res.code===0) loadAll();
+        }, 'json');
+    }
+    loadActivities();
+});
+</script>
+{% end %}

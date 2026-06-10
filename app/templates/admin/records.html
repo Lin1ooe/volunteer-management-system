@@ -1,0 +1,95 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div class="layui-row layui-col-space15" style="margin-bottom:16px;">
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#1E9FFF;">{{ stats.get('total_hours', 0) }}</div>
+            <div style="color:#999;font-size:12px;">累计服务时长（小时）</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#5FB878;">{{ stats.get('record_volunteer_count', 0) }}</div>
+            <div style="color:#999;font-size:12px;">参与志愿者（人）</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#FFB800;">{{ stats.get('record_activity_count', 0) }}</div>
+            <div style="color:#999;font-size:12px;">服务活动（次）</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#FF5722;">{{ stats.get('record_count', 0) }}</div>
+            <div style="color:#999;font-size:12px;">服务记录（条）</div>
+        </div>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;margin-bottom:16px;">
+        <h4 style="margin-bottom:12px;">月度统计</h4>
+        <table class="layui-table" style="margin-bottom:0;">
+            <thead><tr><th>月份</th><th>记录数</th><th>服务时长</th><th>参与人数</th></tr></thead>
+            <tbody id="monthBody"></tbody>
+        </table>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;margin-bottom:16px;">
+        <h4 style="margin-bottom:12px;">活动排行（按服务时长）</h4>
+        <table class="layui-table" style="margin-bottom:0;">
+            <thead><tr><th>排名</th><th>活动名称</th><th>活动编号</th><th>参与人数</th><th>服务时长</th></tr></thead>
+            <tbody id="activityBody"></tbody>
+        </table>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;margin-bottom:16px;">
+        <h4 style="margin-bottom:12px;">星级志愿者（按服务时长）</h4>
+        <table class="layui-table" style="margin-bottom:0;">
+            <thead><tr><th>排名</th><th>姓名</th><th>志愿者编号</th><th>参与活动</th><th>服务时长</th></tr></thead>
+            <tbody id="volunteerBody"></tbody>
+        </table>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;">
+        <div style="margin-bottom:12px;">
+            <input id="keyword" placeholder="搜索志愿者/活动" class="layui-input" style="width:200px;display:inline-block;">
+            <button class="layui-btn layui-btn-sm" onclick="loadRecords()">搜索</button>
+        </div>
+        <table class="layui-table">
+            <thead><tr><th>志愿者</th><th>活动</th><th>本次时长</th><th>累计时长</th><th>更新时间</th></tr></thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </div>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery'], function(){
+    var $=layui.jquery;
+    function loadStats(){
+        $.get('/api/record?action=stats', function(res){
+            if(res.code!==0) return;
+            var s=res.data.summary||{};
+            $('#stats').html('全站累计时长 <b>'+(s.total_hours||0)+'</b> 小时 · 参与志愿者 <b>'+(s.record_volunteer_count||0)+'</b> 人 · 活动 <b>'+(s.record_activity_count||0)+'</b> 次');
+            var mHtml='';
+            (res.data.by_month||[]).forEach(function(m){
+                mHtml+='<tr><td>'+m.month+'</td><td>'+(m.record_count||0)+'</td><td>'+(m.total_hours||0)+'</td><td>'+(m.volunteer_count||0)+'</td></tr>';
+            });
+            $('#monthBody').html(mHtml||'<tr><td colspan="4">暂无数据</td></tr>');
+            var aHtml='';
+            (res.data.by_activity||[]).forEach(function(a,idx){
+                aHtml+='<tr><td>'+(idx+1)+'</td><td>'+a.activity_name+'</td><td>'+(a.activity_no||'-')+'</td><td>'+(a.volunteer_count||0)+'</td><td>'+(a.total_hours||0)+'</td></tr>';
+            });
+            $('#activityBody').html(aHtml||'<tr><td colspan="5">暂无数据</td></tr>');
+            var vHtml='';
+            (res.data.top_volunteers||[]).forEach(function(v,idx){
+                vHtml+='<tr><td>'+(idx+1)+'</td><td>'+v.volunteer_name+'</td><td>'+(v.volunteer_no||'-')+'</td><td>'+(v.activity_count||0)+'</td><td>'+(v.total_hours||0)+'</td></tr>';
+            });
+            $('#volunteerBody').html(vHtml||'<tr><td colspan="5">暂无数据</td></tr>');
+        });
+    }
+    window.loadRecords=function(){
+        $.get('/api/record', {keyword:$('#keyword').val()}, function(res){
+            if(res.code!==0) return;
+            var html='';
+            (res.data.list||[]).forEach(function(r){
+                html+='<tr><td>'+r.volunteer_name+'</td><td>'+r.activity_name+'</td><td>'+r.service_hours+'</td><td>'+r.total_hours+'</td><td>'+r.update_at+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="5">暂无记录</td></tr>');
+        });
+    };
+    loadStats();
+    loadRecords();
+});
+</script>
+{% end %}

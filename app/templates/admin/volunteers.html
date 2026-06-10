@@ -1,0 +1,109 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div style="margin-bottom:12px;">
+        <button class="layui-btn layui-btn-sm" onclick="loadPending()">待审核</button>
+        <button class="layui-btn layui-btn-sm layui-btn-primary" onclick="loadAll()">全部志愿者</button>
+    </div>
+    <div class="layui-row layui-col-space10" style="margin-bottom:12px;">
+        <div class="layui-col-md3">
+            <input id="keyword" placeholder="搜索姓名/手机/编号" class="layui-input">
+        </div>
+        <div class="layui-col-md2">
+            <select id="skills" class="layui-input"><option value="">技能特长</option></select>
+        </div>
+        <div class="layui-col-md2">
+            <select id="service_intent" class="layui-input"><option value="">服务意向</option></select>
+        </div>
+        <div class="layui-col-md2">
+            <select id="audit_status" class="layui-input">
+                <option value="">全部状态</option>
+                <option value="0">待审核</option>
+                <option value="1">已通过</option>
+                <option value="2">已拒绝</option>
+            </select>
+        </div>
+        <div class="layui-col-md2">
+            <button class="layui-btn layui-btn-sm" onclick="search()">筛选</button>
+            <button class="layui-btn layui-btn-sm layui-btn-primary" onclick="reset()">重置</button>
+        </div>
+    </div>
+    <table class="layui-table"><thead><tr><th>编号</th><th>姓名</th><th>手机</th><th>技能</th><th>服务意向</th><th>状态</th><th>累计时长</th><th>操作</th></tr></thead><tbody id="tbody"></tbody></table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var statusMap={0:'待审核',1:'已通过',2:'已拒绝'}, currentRows=[];
+    function render(rows){
+        currentRows=rows||[];
+        var html='';
+        rows.forEach(function(r){
+            html+='<tr><td>'+(r.volunteer_no||'')+'</td><td>'+r.name+'</td><td>'+r.phone+'</td><td>'+(r.skills||'-')+'</td><td>'+(r.service_intent||'-')+'</td>'
+                +'<td>'+statusMap[r.audit_status||0]+(r.audit_opinion?'（'+r.audit_opinion+'）':'')+'</td><td>'+(r.total_hours||0)+'</td><td>';
+            if(r.audit_status===0){
+                html+='<button class="layui-btn layui-btn-xs" onclick="audit('+r.id+',1)">通过</button> '
+                    +'<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="audit('+r.id+',2)">拒绝</button> ';
+            }
+            if(r.health_cert_path||r.id_photo_path){
+                html+='<button class="layui-btn layui-btn-xs layui-btn-primary" onclick="viewDocs('+r.id+')">查看材料</button>';
+            }
+            html+='</td></tr>';
+        });
+        $('#tbody').html(html||'<tr><td colspan="8">暂无数据</td></tr>');
+    }
+    function loadOptions(){
+        $.get('/api/volunteer?action=options', function(res){
+            if(res.code!==0) return;
+            var sHtml='<option value="">技能特长</option>';
+            (res.data.skills||[]).forEach(function(s){ sHtml+='<option value="'+s+'">'+s+'</option>'; });
+            $('#skills').html(sHtml);
+            var iHtml='<option value="">服务意向</option>';
+            (res.data.intents||[]).forEach(function(i){ iHtml+='<option value="'+i+'">'+i+'</option>'; });
+            $('#service_intent').html(iHtml);
+        });
+    }
+    window.loadPending=function(){ $.get('/api/volunteer?action=pending', function(res){ if(res.code===0) render(res.data); }); };
+    window.loadAll=function(){ search(); };
+    window.search=function(){
+        $.get('/api/volunteer', {
+            keyword:$('#keyword').val(),
+            skills:$('#skills').val(),
+            service_intent:$('#service_intent').val(),
+            audit_status:$('#audit_status').val(),
+        }, function(res){ if(res.code===0) render(res.data.list); });
+    };
+    window.reset=function(){
+        $('#keyword').val(''); $('#skills').val(''); $('#service_intent').val(''); $('#audit_status').val('');
+        search();
+    };
+    window.audit=function(id,status){
+        var title=status===1?'确认通过该志愿者审核？':'填写拒绝原因';
+        if(status===2){
+            layer.prompt({title:title, formType:2}, function(opinion, index){
+                doAudit(id,status,opinion); layer.close(index);
+            });
+        } else { doAudit(id,status,''); }
+    };
+    function doAudit(id,status,opinion){
+        $.post('/api/volunteer', {action:'audit', id:id, status:status, opinion:opinion, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg); loadPending();
+        }, 'json');
+    }
+    window.viewDocs=function(id){
+        var r=currentRows.find(function(x){return x.id===id;});
+        if(!r){ layer.msg('未找到记录'); return; }
+            var html='<div style="padding:16px;">';
+            if(r.health_cert_path) html+='<p>健康证明：<a href="/'+r.health_cert_path+'" target="_blank">查看</a></p>';
+            if(r.id_photo_path) html+='<p>身份证照片：<a href="/'+r.id_photo_path+'" target="_blank">查看</a></p>';
+            if(r.service_intent) html+='<p>服务意向：'+r.service_intent+'</p>';
+            if(r.skills) html+='<p>技能特长：'+r.skills+'</p>';
+            html+='</div>';
+        layer.open({type:1, title:'审核材料 - '+r.name, area:['400px','auto'], content:html});
+    };
+    loadOptions();
+    loadPending();
+});
+</script>
+{% end %}

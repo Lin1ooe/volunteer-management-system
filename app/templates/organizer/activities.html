@@ -1,0 +1,412 @@
+{% extends "../layout.html" %}
+{% block style %}
+<style>
+.act-form .form-item { margin-bottom: 14px; }
+.act-form label { display: block; margin-bottom: 6px; font-size: 14px; color: #37474f; }
+.act-form .req { color: #f44336; margin-left: 2px; }
+.act-form .field-format { font-size: 12px; color: #90a4ae; margin-top: 6px; line-height: 1.4; }
+.act-form .field-tip { display: none; font-size: 12px; color: #f44336; margin-top: 4px; line-height: 1.4; }
+.act-form .form-item.field-error .field-control input { border-color: #f44336 !important; background: #fff5f5 !important; box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2) !important; }
+.act-form .form-item.field-error .field-tip { display: block; }
+.act-form .form-item.field-ok .field-format { color: #43a047; }
+@keyframes field-shake {
+    0%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-8px); }
+    20% { transform: translateX(8px); }
+    30% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    50% { transform: translateX(-5px); }
+    60% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+    90% { transform: translateX(-1px); }
+}
+.act-form .field-control.field-shake { animation: field-shake 0.6s ease; }
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+.status-1 { background: #e8f5e9; color: #2e7d32; }
+.status-0 { background: #eceff1; color: #546e7a; }
+.status-2 { background: #ffebee; color: #c62828; }
+</style>
+{% end %}
+{% block content %}
+<div class="panel">
+    <form class="layui-form act-form" id="actForm" style="margin-bottom:16px;" novalidate>
+        <div class="layui-row layui-col-space10">
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="name">
+                    <label>活动名称<span class="req">*</span></label>
+                    <div class="field-control"><input name="name" placeholder="请输入活动名称" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="activity_time">
+                    <label>活动时间<span class="req">*</span></label>
+                    <div class="field-control"><input name="activity_time" placeholder="2026-06-10 09:00" class="layui-input"></div>
+                    <p class="field-format">标准格式：YYYY-MM-DD HH:mm，例如 2026-06-10 09:00</p>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="location">
+                    <label>活动地点<span class="req">*</span></label>
+                    <div class="field-control"><input name="location" placeholder="请输入活动地点" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="recruit_count">
+                    <label>招募人数<span class="req">*</span></label>
+                    <div class="field-control"><input name="recruit_count" placeholder="请输入正整数" class="layui-input" inputmode="numeric"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="deadline">
+                    <label>报名截止<span class="req">*</span></label>
+                    <div class="field-control"><input name="deadline" placeholder="2026-06-09 18:00" class="layui-input"></div>
+                    <p class="field-format">标准格式：YYYY-MM-DD HH:mm，例如 2026-06-09 18:00</p>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="task_desc">
+                    <label>任务说明<span class="req">*</span></label>
+                    <div class="field-control"><input name="task_desc" placeholder="请输入任务说明" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="personnel_req">
+                    <label>人员要求</label>
+                    <div class="field-control"><input name="personnel_req" placeholder="如：身体健康、有沟通能力" class="layui-input"></div>
+                </div>
+            </div>
+            <div class="layui-col-md4">
+                <div class="form-item" data-field="service_hours">
+                    <label>服务时长（小时）<span class="req">*</span></label>
+                    <div class="field-control"><input name="service_hours" value="2" placeholder="默认2小时" class="layui-input" inputmode="decimal"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md4" style="display:flex;align-items:flex-end;padding-bottom:14px;">
+                <button type="button" class="layui-btn layui-bg-blue" onclick="createAct()">发布活动</button>
+            </div>
+        </div>
+    </form>
+    <table class="layui-table">
+        <thead><tr><th>编号</th><th>名称</th><th>时间</th><th>地点</th><th>报名</th><th>状态</th><th>二维码</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+<div id="editActTpl" style="display:none;">
+    <form class="layui-form act-form" id="editActForm" style="padding:20px;" novalidate>
+        <input type="hidden" name="id" id="editActId">
+        <div class="form-item" data-field="name">
+            <label>活动名称<span class="req">*</span></label>
+            <div class="field-control"><input name="name" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="activity_time">
+            <label>活动时间<span class="req">*</span></label>
+            <div class="field-control"><input name="activity_time" class="layui-input"></div>
+            <p class="field-format">标准格式：YYYY-MM-DD HH:mm，例如 2026-06-10 09:00</p>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="location">
+            <label>活动地点<span class="req">*</span></label>
+            <div class="field-control"><input name="location" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="recruit_count">
+            <label>招募人数<span class="req">*</span></label>
+            <div class="field-control"><input name="recruit_count" class="layui-input" inputmode="numeric"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="deadline">
+            <label>报名截止<span class="req">*</span></label>
+            <div class="field-control"><input name="deadline" class="layui-input"></div>
+            <p class="field-format">标准格式：YYYY-MM-DD HH:mm，例如 2026-06-09 18:00</p>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="task_desc">
+            <label>任务说明<span class="req">*</span></label>
+            <div class="field-control"><input name="task_desc" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="personnel_req">
+            <label>人员要求</label>
+            <div class="field-control"><input name="personnel_req" class="layui-input"></div>
+        </div>
+        <div class="form-item" data-field="service_hours">
+            <label>服务时长（小时）<span class="req">*</span></label>
+            <div class="field-control"><input name="service_hours" class="layui-input" inputmode="decimal"></div>
+            <p class="field-tip"></p>
+        </div>
+    </form>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var form = document.getElementById('actForm');
+    var editForm = document.getElementById('editActForm');
+    var activityMap = {};
+    var dtRe = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+    var statusMap = {1:'进行中', 0:'已结束', 2:'已取消'};
+    var statusClass = {1:'status-1', 0:'status-0', 2:'status-2'};
+    var fieldMsgs = {
+        name: '请填写活动名称',
+        activity_time: '活动时间格式不正确，请按 YYYY-MM-DD HH:mm 填写',
+        location: '请填写活动地点',
+        recruit_count: '招募人数须为正整数',
+        deadline: '报名截止时间格式不正确，请按 YYYY-MM-DD HH:mm 填写',
+        task_desc: '请填写任务说明',
+        service_hours: '服务时长须在 0.5~24 小时之间'
+    };
+
+    function getVal(targetForm, name) {
+        var el = targetForm.elements[name];
+        return el ? (el.value || '').trim() : '';
+    }
+
+    function isValidDateTime(str) {
+        if (!dtRe.test(str)) return false;
+        var parts = str.split(' ');
+        var d = parts[0].split('-').map(Number);
+        var t = parts[1].split(':').map(Number);
+        var dt = new Date(d[0], d[1] - 1, d[2], t[0], t[1]);
+        return dt.getFullYear() === d[0] && dt.getMonth() === d[1] - 1 && dt.getDate() === d[2]
+            && dt.getHours() === t[0] && dt.getMinutes() === t[1];
+    }
+
+    function fieldItem(targetForm, name) {
+        return targetForm.querySelector('.form-item[data-field="' + name + '"]');
+    }
+
+    function shakeField(item) {
+        var ctrl = item.querySelector('.field-control');
+        if (!ctrl) return;
+        ctrl.classList.remove('field-shake');
+        void ctrl.offsetWidth;
+        ctrl.classList.add('field-shake');
+    }
+
+    function clearFieldError(targetForm, name) {
+        var item = fieldItem(targetForm, name);
+        if (!item) return;
+        item.classList.remove('field-error', 'field-ok');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = '';
+    }
+
+    function setFieldError(targetForm, name, msg) {
+        var item = fieldItem(targetForm, name);
+        if (!item) return;
+        item.classList.remove('field-ok');
+        item.classList.add('field-error');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = msg || fieldMsgs[name];
+        shakeField(item);
+    }
+
+    function setFieldOk(targetForm, name) {
+        var item = fieldItem(targetForm, name);
+        if (!item) return;
+        item.classList.remove('field-error');
+        item.classList.add('field-ok');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = '';
+    }
+
+    function checkField(targetForm, name) {
+        switch (name) {
+            case 'name':
+                return getVal(targetForm, 'name') ? null : fieldMsgs.name;
+            case 'activity_time': {
+                var v = getVal(targetForm, 'activity_time');
+                if (!v || !isValidDateTime(v)) return fieldMsgs.activity_time;
+                return null;
+            }
+            case 'location':
+                return getVal(targetForm, 'location') ? null : fieldMsgs.location;
+            case 'recruit_count': {
+                var n = getVal(targetForm, 'recruit_count');
+                if (!n || !/^\d+$/.test(n) || parseInt(n, 10) < 1) return fieldMsgs.recruit_count;
+                return null;
+            }
+            case 'deadline': {
+                var dl = getVal(targetForm, 'deadline');
+                if (!dl || !isValidDateTime(dl)) return fieldMsgs.deadline;
+                var at = getVal(targetForm, 'activity_time');
+                if (at && isValidDateTime(at) && dl >= at) return '报名截止时间须早于活动时间';
+                return null;
+            }
+            case 'task_desc':
+                return getVal(targetForm, 'task_desc') ? null : fieldMsgs.task_desc;
+            case 'service_hours': {
+                var h = parseFloat(getVal(targetForm, 'service_hours') || '0');
+                if (isNaN(h) || h <= 0 || h > 24) return fieldMsgs.service_hours;
+                return null;
+            }
+            default:
+                return null;
+        }
+    }
+
+    function validateForm(targetForm) {
+        var names = ['name', 'activity_time', 'location', 'recruit_count', 'deadline', 'task_desc', 'service_hours'];
+        var invalid = [];
+        names.forEach(function(name) { clearFieldError(targetForm, name); });
+        names.forEach(function(name) {
+            var msg = checkField(targetForm, name);
+            if (msg) {
+                invalid.push(name);
+                setFieldError(targetForm, name, msg);
+            } else if (name === 'activity_time' || name === 'deadline') {
+                setFieldOk(targetForm, name);
+            }
+        });
+        if (invalid.length) {
+            var first = fieldItem(targetForm, invalid[0]);
+            if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return invalid.length === 0;
+    }
+
+    function bindFormValidation(targetForm) {
+        ['name', 'location', 'recruit_count', 'task_desc'].forEach(function(name) {
+            var el = targetForm.elements[name];
+            if (!el) return;
+            el.addEventListener('input', function() { clearFieldError(targetForm, name); });
+            el.addEventListener('blur', function() {
+                var msg = checkField(targetForm, name);
+                if (msg) setFieldError(targetForm, name, msg);
+            });
+        });
+        ['activity_time', 'deadline'].forEach(function(name) {
+            var el = targetForm.elements[name];
+            if (!el) return;
+            el.addEventListener('input', function() { clearFieldError(targetForm, name); });
+            el.addEventListener('blur', function() {
+                var v = getVal(targetForm, name);
+                if (!v) { clearFieldError(targetForm, name); return; }
+                var msg = checkField(targetForm, name);
+                if (msg) setFieldError(targetForm, name, msg);
+                else setFieldOk(targetForm, name);
+            });
+        });
+    }
+
+    bindFormValidation(form);
+
+    function resetFormState(targetForm) {
+        targetForm.querySelectorAll('.form-item').forEach(function(item) {
+            item.classList.remove('field-error', 'field-ok');
+            var tip = item.querySelector('.field-tip');
+            if (tip) tip.textContent = '';
+        });
+    }
+
+    function load(){
+        $.get('/api/activity', function(res){
+            if(res.code!==0) return;
+            activityMap = {};
+            var html='';
+            (res.data.list||[]).forEach(function(a){
+                activityMap[a.id] = a;
+                var st = a.status == null ? 0 : a.status;
+                var ops = '-';
+                if (st === 1) {
+                    ops = '<button class="layui-btn layui-btn-xs" onclick="editAct('+a.id+')">编辑</button> '
+                        + '<button class="layui-btn layui-btn-xs layui-btn-warm" onclick="cancelAct('+a.id+')">取消</button> '
+                        + '<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteAct('+a.id+')">删除</button>';
+                } else {
+                    ops = '<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteAct('+a.id+')">删除</button>';
+                }
+                html+='<tr><td>'+a.activity_no+'</td><td>'+a.name+'</td><td>'+a.activity_time+'</td><td>'+a.location+'</td>'
+                    +'<td>'+(a.current_count||0)+'/'+(a.recruit_count||0)+'</td>'
+                    +'<td><span class="status-tag '+(statusClass[st]||'status-0')+'">'+(statusMap[st]||'已结束')+'</span></td>'
+                    +'<td>'+(a.qr_path?'<a href="/'+a.qr_path+'" target="_blank">查看</a>':'-')+'</td>'
+                    +'<td>'+ops+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="8">暂无活动</td></tr>');
+        });
+    }
+
+    window.createAct=function(){
+        if (!validateForm(form)) return;
+        var d={action:'create', _xsrf:xsrf};
+        $('#actForm').serializeArray().forEach(function(i){ d[i.name]=i.value; });
+        $.post('/api/activity', d, function(res){
+            if (res.field) setFieldError(form, res.field, res.msg);
+            layer.msg(res.msg);
+            if(res.code===0){ form.reset(); resetFormState(form); load(); }
+        }, 'json');
+    };
+
+    window.editAct=function(id){
+        var a = activityMap[id];
+        if (!a) return;
+        layer.open({
+            type: 1,
+            title: '编辑活动 - ' + (a.name || ''),
+            area: ['520px', 'auto'],
+            content: $('#editActTpl').html(),
+            btn: ['保存', '取消'],
+            success: function(layero) {
+                var modalForm = layero.find('#editActForm')[0];
+                modalForm.elements.id.value = a.id;
+                modalForm.elements.name.value = a.name || '';
+                modalForm.elements.activity_time.value = a.activity_time || '';
+                modalForm.elements.location.value = a.location || '';
+                modalForm.elements.recruit_count.value = a.recruit_count || '';
+                modalForm.elements.deadline.value = a.deadline || '';
+                modalForm.elements.task_desc.value = a.task_desc || '';
+                if(modalForm.elements.personnel_req) modalForm.elements.personnel_req.value = a.personnel_req || '';
+                if(modalForm.elements.service_hours) modalForm.elements.service_hours.value = a.service_hours || 2;
+                bindFormValidation(modalForm);
+            },
+            yes: function(index, layero) {
+                var modalForm = layero.find('#editActForm')[0];
+                if (!validateForm(modalForm)) return;
+                var d = {action:'update', _xsrf:xsrf, id: modalForm.elements.id.value};
+                $(modalForm).serializeArray().forEach(function(i){ if(i.name!=='id') d[i.name]=i.value; });
+                $.post('/api/activity', d, function(res){
+                    if (res.field) setFieldError(modalForm, res.field, res.msg);
+                    layer.msg(res.msg);
+                    if (res.code === 0) { layer.close(index); load(); }
+                }, 'json');
+            }
+        });
+    };
+
+    window.cancelAct=function(id){
+        var a = activityMap[id];
+        if (!a) return;
+        layer.confirm('确定取消活动「'+a.name+'」吗？取消后志愿者将无法继续报名。', {icon: 3, title:'取消活动'}, function(index){
+            $.post('/api/activity', {action:'status', id:id, status:2, _xsrf:xsrf}, function(res){
+                layer.msg(res.msg);
+                if(res.code===0) load();
+            }, 'json');
+            layer.close(index);
+        });
+    };
+
+    window.deleteAct=function(id){
+        var a = activityMap[id];
+        if (!a) return;
+        layer.confirm('确定删除活动「'+a.name+'」吗？删除后不可恢复。', {icon: 3, title:'删除活动'}, function(index){
+            $.post('/api/activity', {action:'delete', id:id, _xsrf:xsrf}, function(res){
+                layer.msg(res.msg);
+                if(res.code===0) load();
+            }, 'json');
+            layer.close(index);
+        });
+    };
+
+    load();
+});
+</script>
+{% end %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block style %}
+<style>
+body { background: #f5f7fb; padding: 30px; }
+.reg-box { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 32px; border: 1px solid #e3e8ef; }
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 14px; color: #37474f; }
+.req { color: #f44336; margin-left: 2px; }
+.field-control input { transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
+.form-item.field-error .field-control input {
+    border-color: #f44336 !important;
+    background: #fff5f5 !important;
+    box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2) !important;
+}
+.field-tip { display: none; font-size: 12px; color: #f44336; margin-top: 6px; line-height: 1.4; }
+.form-item.field-error .field-tip { display: block; }
+@keyframes field-shake {
+    0%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-8px); }
+    20% { transform: translateX(8px); }
+    30% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    50% { transform: translateX(-5px); }
+    60% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+    90% { transform: translateX(-1px); }
+}
+.field-control.field-shake { animation: field-shake 0.6s ease; }
+</style>
+{% end %}
+{% block body %}
+<div class="reg-box">
+    <h2>活动组织方注册</h2>
+    <p style="color:#78909c;">填写组织信息，提交后等待管理员审核</p>
+    {% if error %}<div id="regErrorBanner" class="layui-bg-red" style="padding:10px;border-radius:8px;color:#fff;margin-bottom:12px;">{{ error }}</div>{% end %}
+    {% if success %}<div class="layui-bg-green" style="padding:10px;border-radius:8px;color:#fff;margin-bottom:12px;">{{ success }} <a href="/auth/login" style="color:#fff;text-decoration:underline;">去登录</a></div>{% end %}
+    <form id="regForm" method="post" action="/register/organizer" novalidate
+          data-error-fields='{{ error_fields_json }}' data-error-msg="{{ error or '' }}">
+        {% module xsrf_form_html() %}
+        <div class="form-item" data-field="org_name">
+            <label>组织名称<span class="req">*</span></label>
+            <div class="field-control"><input name="org_name" placeholder="请输入组织名称" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="contact_name">
+            <label>联系人姓名<span class="req">*</span></label>
+            <div class="field-control"><input name="contact_name" placeholder="请输入联系人姓名" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="phone">
+            <label>手机号（登录账号）<span class="req">*</span></label>
+            <div class="field-control"><input name="phone" placeholder="11位手机号" class="layui-input" maxlength="11" inputmode="numeric"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="password">
+            <label>密码<span class="req">*</span></label>
+            <div class="field-control"><input name="password" type="password" placeholder="6-12位登录密码" class="layui-input" minlength="6" maxlength="12"></div>
+            <p class="field-tip"></p>
+        </div>
+        <div class="form-item" data-field="address">
+            <label>组织地址<span class="req">*</span></label>
+            <div class="field-control"><input name="address" placeholder="请输入组织地址" class="layui-input"></div>
+            <p class="field-tip"></p>
+        </div>
+        <button type="submit" class="layui-btn layui-bg-blue" style="margin-top:8px;">提交注册</button>
+        <a href="/auth/login" class="layui-btn layui-btn-primary" style="margin-top:8px;">返回登录</a>
+    </form>
+</div>
+{% end %}
+{% block script %}
+<script>
+(function () {
+    var form = document.getElementById('regForm');
+    var fieldMsgs = {
+        org_name: '请填写组织名称',
+        contact_name: '请填写联系人姓名',
+        phone: '手机号须为11位有效号码（以1开头）',
+        password: '密码须为6-12位',
+        address: '请填写组织地址'
+    };
+
+    function getVal(name) {
+        var el = form.elements[name];
+        return el ? (el.value || '').trim() : '';
+    }
+
+    function fieldItem(name) {
+        return form.querySelector('.form-item[data-field="' + name + '"]');
+    }
+
+    function shakeTarget(item) {
+        var target = item.querySelector('.field-control');
+        if (!target) return;
+        target.classList.remove('field-shake');
+        void target.offsetWidth;
+        target.classList.add('field-shake');
+    }
+
+    function clearFieldError(name) {
+        var item = fieldItem(name);
+        if (!item) return;
+        item.classList.remove('field-error');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = '';
+        var target = item.querySelector('.field-control');
+        if (target) target.classList.remove('field-shake');
+    }
+
+    function setFieldError(name, msg) {
+        var item = fieldItem(name);
+        if (!item) return;
+        item.classList.add('field-error');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = msg || fieldMsgs[name] || '填写不正确';
+        shakeTarget(item);
+    }
+
+    function checkField(name) {
+        switch (name) {
+            case 'org_name':
+                return getVal('org_name') ? null : fieldMsgs.org_name;
+            case 'contact_name':
+                return getVal('contact_name') ? null : fieldMsgs.contact_name;
+            case 'phone': {
+                var phone = getVal('phone');
+                if (!phone) return fieldMsgs.phone;
+                if (!/^1\d{10}$/.test(phone)) return fieldMsgs.phone;
+                return null;
+            }
+            case 'password': {
+                var pwd = getVal('password');
+                if (!pwd || pwd.length < 6 || pwd.length > 12) return fieldMsgs.password;
+                return null;
+            }
+            case 'address':
+                return getVal('address') ? null : fieldMsgs.address;
+            default:
+                return null;
+        }
+    }
+
+    function validateAll() {
+        var names = ['org_name', 'contact_name', 'phone', 'password', 'address'];
+        var invalid = [];
+        names.forEach(clearFieldError);
+        names.forEach(function (name) {
+            var msg = checkField(name);
+            if (msg) {
+                invalid.push(name);
+                setFieldError(name, msg);
+            }
+        });
+        if (invalid.length) {
+            var first = fieldItem(invalid[0]);
+            if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return invalid.length === 0;
+    }
+
+    form.addEventListener('submit', function (e) {
+        if (!validateAll()) e.preventDefault();
+    });
+
+    ['org_name', 'contact_name', 'phone', 'password', 'address'].forEach(function (name) {
+        var el = form.elements[name];
+        if (!el) return;
+        el.addEventListener('blur', function () {
+            var msg = checkField(name);
+            if (msg) setFieldError(name, msg);
+            else clearFieldError(name);
+        });
+        el.addEventListener('input', function () { clearFieldError(name); });
+        el.addEventListener('change', function () { clearFieldError(name); });
+    });
+
+    try {
+        var serverFields = JSON.parse(form.getAttribute('data-error-fields') || '[]');
+        var serverMsg = form.getAttribute('data-error-msg') || '';
+        if (serverFields.length) {
+            serverFields.forEach(function (name) {
+                setFieldError(name, serverMsg || fieldMsgs[name]);
+            });
+            var first = fieldItem(serverFields[0]);
+            if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    } catch (e) {}
+})();
+</script>
+{% end %}

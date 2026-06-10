@@ -1,0 +1,57 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>提交活动评价</h3>
+    <p style="color:#78909c;margin-bottom:12px;">仅可对已完成签退的活动进行评价</p>
+    <div class="layui-row layui-col-space10" style="margin-bottom:16px;">
+        <div class="layui-col-md4">
+            <select id="aid" class="layui-input"><option value="">选择已参与活动</option></select>
+        </div>
+        <div class="layui-col-md2"><input id="score" placeholder="评分1-5" class="layui-input" value="5"></div>
+        <div class="layui-col-md4"><input id="comment" placeholder="评价内容" class="layui-input"></div>
+        <div class="layui-col-md2"><button class="layui-btn" onclick="submit()">提交</button></div>
+    </div>
+    <table class="layui-table">
+        <thead><tr><th>活动</th><th>我的评分</th><th>我的评语</th><th>组织方评分</th><th>组织方评语</th><th>时间</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    function loadEligible(){
+        $.get('/api/evaluation?action=eligible', function(res){
+            var html='<option value="">选择已参与活动</option>';
+            (res.data||[]).forEach(function(a){
+                var label=a.activity_name+(a.volunteer_score?'（已评价）':'');
+                html+='<option value="'+a.activity_id+'">'+label+'</option>';
+            });
+            $('#aid').html(html);
+        });
+    }
+    function load(){
+        $.get('/api/evaluation', function(res){
+            var html='';
+            (res.data.list||[]).forEach(function(e){
+                html+='<tr><td>'+e.activity_name+'</td><td>'+(e.volunteer_score||'-')+'</td><td>'+(e.volunteer_comment||'')+'</td>'
+                    +'<td>'+(e.organizer_score||'-')+'</td><td>'+(e.organizer_comment||'')+'</td><td>'+e.evaluate_at+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="6">暂无评价</td></tr>');
+        });
+    }
+    window.submit=function(){
+        var aid=$('#aid').val();
+        if(!aid){ layer.msg('请选择活动'); return; }
+        var score=parseInt($('#score').val(),10);
+        if(isNaN(score)||score<1||score>5){ layer.msg('评分须在1-5之间'); return; }
+        $.post('/api/evaluation', {activity_id:aid, volunteer_score:score, volunteer_comment:$('#comment').val(), _xsrf:xsrf}, function(res){
+            layer.msg(res.msg);
+            if(res.code===0){ load(); loadEligible(); }
+        }, 'json');
+    };
+    loadEligible(); load();
+});
+</script>
+{% end %}

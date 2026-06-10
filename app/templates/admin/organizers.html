@@ -1,0 +1,36 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <button class="layui-btn layui-btn-sm" onclick="loadPending()">待审核列表</button>
+    <button class="layui-btn layui-btn-sm layui-btn-primary" onclick="loadAll()">全部组织方</button>
+    <table class="layui-table" style="margin-top:12px;"><thead><tr><th>组织名称</th><th>联系人</th><th>手机</th><th>地址</th><th>状态</th><th>操作</th></tr></thead><tbody id="tbody"></tbody></table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var statusMap={0:'待审核',1:'已通过',2:'已拒绝'};
+    function render(rows){
+        var html='';
+        rows.forEach(function(r){
+            html+='<tr><td>'+r.org_name+'</td><td>'+r.contact_name+'</td><td>'+r.phone+'</td><td>'+(r.address||'-')+'</td><td>'+statusMap[r.audit_status||0]+'</td><td>';
+            if(r.audit_status===0){
+                html+='<button class="layui-btn layui-btn-xs" onclick="audit('+r.id+',1)">通过</button>'
+                    +'<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="audit('+r.id+',2)">拒绝</button>';
+            }
+            html+='</td></tr>';
+        });
+        $('#tbody').html(html||'<tr><td colspan="6">暂无数据</td></tr>');
+    }
+    window.loadPending=function(){ $.get('/api/organizer?action=pending', function(res){ if(res.code===0) render(res.data); }); };
+    window.loadAll=function(){ $.get('/api/organizer', function(res){ if(res.code===0) render(res.data.list); }); };
+    window.audit=function(id,status){
+        $.post('/api/organizer', {action:'audit', id:id, status:status, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg); loadPending();
+        }, 'json');
+    };
+    loadPending();
+});
+</script>
+{% end %}

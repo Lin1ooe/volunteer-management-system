@@ -1,0 +1,103 @@
+{% extends "../layout.html" %}
+{% block style %}
+<style>
+.status-tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; }
+.status-1 { background:#e8f5e9; color:#2e7d32; }
+.status-0 { background:#eceff1; color:#546e7a; }
+.status-2 { background:#ffebee; color:#c62828; }
+.act-form .form-item { margin-bottom: 12px; }
+.act-form label { display:block; margin-bottom:4px; font-size:14px; }
+</style>
+{% end %}
+{% block content %}
+<div class="panel">
+    <h3 style="margin-bottom:12px;">发布活动</h3>
+    <form class="layui-form act-form" id="actForm" style="margin-bottom:20px;">
+        <div class="layui-row layui-col-space10">
+            <div class="layui-col-md3"><label>活动名称 *</label><input name="name" class="layui-input" placeholder="活动名称"></div>
+            <div class="layui-col-md3"><label>活动时间 *</label><input name="activity_time" class="layui-input" placeholder="2026-06-10 09:00"></div>
+            <div class="layui-col-md3"><label>活动地点 *</label><input name="location" class="layui-input" placeholder="活动地点"></div>
+            <div class="layui-col-md3"><label>招募人数 *</label><input name="recruit_count" class="layui-input" placeholder="20"></div>
+            <div class="layui-col-md3"><label>报名截止 *</label><input name="deadline" class="layui-input" placeholder="2026-06-09 18:00"></div>
+            <div class="layui-col-md3"><label>服务时长(h) *</label><input name="service_hours" class="layui-input" value="2"></div>
+            <div class="layui-col-md3"><label>任务说明 *</label><input name="task_desc" class="layui-input" placeholder="任务说明"></div>
+            <div class="layui-col-md3"><label>人员要求</label><input name="personnel_req" class="layui-input" placeholder="人员要求"></div>
+            <div class="layui-col-md3" style="display:flex;align-items:flex-end;">
+                <button type="button" class="layui-btn layui-bg-blue" onclick="createAct()">发布活动</button>
+            </div>
+        </div>
+    </form>
+    <hr>
+    <input id="keyword" placeholder="搜索活动名称/地点" class="layui-input" style="width:220px;display:inline-block;">
+    <select id="statusFilter" class="layui-input" style="width:120px;display:inline-block;">
+        <option value="">全部状态</option>
+        <option value="1">进行中</option>
+        <option value="0">已结束</option>
+        <option value="2">已取消</option>
+    </select>
+    <button class="layui-btn layui-btn-sm" onclick="load()">查询</button>
+    <table class="layui-table" style="margin-top:12px;">
+        <thead><tr><th>编号</th><th>名称</th><th>时间</th><th>地点</th><th>报名</th><th>服务时长</th><th>状态</th><th>二维码</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var statusMap={1:'进行中',0:'已结束',2:'已取消'};
+    var statusClass={1:'status-1',0:'status-0',2:'status-2'};
+    var activityMap={};
+    window.createAct=function(){
+        var d={action:'create', _xsrf:xsrf};
+        $('#actForm').serializeArray().forEach(function(i){ d[i.name]=i.value; });
+        $.post('/api/activity', d, function(res){
+            layer.msg(res.msg);
+            if(res.code===0){ $('#actForm')[0].reset(); load(); }
+        }, 'json');
+    };
+    window.load=function(){
+        $.get('/api/activity', {keyword:$('#keyword').val()}, function(res){
+            if(res.code!==0) return;
+            var sf=$('#statusFilter').val();
+            var html='';
+            activityMap={};
+            (res.data.list||[]).forEach(function(a){
+                if(sf!=='' && String(a.status)!==sf) return;
+                activityMap[a.id]=a;
+                var st=a.status==null?0:a.status;
+                var ops='';
+                if(st===1) ops+='<button class="layui-btn layui-btn-xs layui-btn-warm" onclick="cancelAct('+a.id+')">取消</button> ';
+                ops+='<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteAct('+a.id+')">删除</button>';
+                html+='<tr><td>'+a.activity_no+'</td><td>'+a.name+'</td><td>'+a.activity_time+'</td><td>'+a.location+'</td>'
+                    +'<td>'+(a.current_count||0)+'/'+(a.recruit_count||0)+'</td><td>'+(a.service_hours||2)+'h</td>'
+                    +'<td><span class="status-tag '+(statusClass[st]||'')+'">'+(statusMap[st]||'-')+'</span></td>'
+                    +'<td>'+(a.qr_path?'<a href="/'+a.qr_path+'" target="_blank">查看</a>':'-')+'</td>'
+                    +'<td>'+ops+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="9">暂无活动</td></tr>');
+        });
+    };
+    window.cancelAct=function(id){
+        var a=activityMap[id]; if(!a) return;
+        layer.confirm('确定取消活动「'+a.name+'」？', function(idx){
+            $.post('/api/activity', {action:'status', id:id, status:2, _xsrf:xsrf}, function(res){
+                layer.msg(res.msg); if(res.code===0) load();
+            }, 'json');
+            layer.close(idx);
+        });
+    };
+    window.deleteAct=function(id){
+        var a=activityMap[id]; if(!a) return;
+        layer.confirm('确定删除活动「'+a.name+'」？删除后不可恢复。', function(idx){
+            $.post('/api/activity', {action:'delete', id:id, _xsrf:xsrf}, function(res){
+                layer.msg(res.msg); if(res.code===0) load();
+            }, 'json');
+            layer.close(idx);
+        });
+    };
+    load();
+});
+</script>
+{% end %}

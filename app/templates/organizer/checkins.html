@@ -1,0 +1,54 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>签到签退管理</h3>
+    <select id="activitySelect" class="layui-input" style="width:360px;display:inline-block;">
+        <option value="">请选择活动</option>
+    </select>
+    <button class="layui-btn layui-btn-sm layui-bg-blue" onclick="load()">查询</button>
+    <div id="summary" style="margin:12px 0;color:#546e7a;"></div>
+    <table class="layui-table">
+        <thead><tr><th>志愿者</th><th>手机</th><th>签到时间</th><th>签退时间</th><th>服务时长</th><th>状态</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer;
+    function loadActivities(){
+        $.get('/api/activity', function(res){
+            if(res.code!==0) return;
+            var html='<option value="">请选择活动</option>';
+            (res.data.list||[]).forEach(function(a){
+                html+='<option value="'+a.id+'">'+a.name+'（'+a.activity_time+'）</option>';
+            });
+            $('#activitySelect').html(html);
+        });
+    }
+    function statusText(r){
+        return r.check_out_status===1?'已签退':'已签到待签退';
+    }
+    window.load=function(){
+        var aid=$('#activitySelect').val();
+        if(!aid){ layer.msg('请先选择活动'); return; }
+        $.get('/api/checkin?activity_id='+aid, function(res){
+            if(res.code!==0){ layer.msg(res.msg||'查询失败'); return; }
+            var rows=res.data||[];
+            var pending=0, done=0;
+            rows.forEach(function(r){ if(r.check_out_status===1) done++; else pending++; });
+            $('#summary').html('共 '+rows.length+' 人签到 · 待签退 '+pending+' · 已签退 '+done);
+            var html='';
+            rows.forEach(function(r){
+                html+='<tr><td>'+r.volunteer_name+'</td><td>'+(r.phone||'-')+'</td>'
+                    +'<td>'+(r.checkin_at||'-')+'</td><td>'+(r.checkout_at||'-')+'</td>'
+                    +'<td>'+(r.service_hours||0)+'h</td><td>'+statusText(r)+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="6">该活动暂无签到</td></tr>');
+        });
+    };
+    loadActivities();
+});
+</script>
+{% end %}

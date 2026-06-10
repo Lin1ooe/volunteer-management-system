@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="app-shell">
+    <div class="sidebar">
+        <div class="brand"><i class="fas fa-hands-helping"></i> 志愿者管理系统</div>
+        <div class="menu">
+            {% for m in menus %}
+            <a href="{{ m['url'] }}" class="{% if handler.request.path == m['url'] %}active{% end %}">
+                <i class="layui-icon {{ m['icon'] }}"></i> {{ m['name'] }}
+            </a>
+            {% end %}
+        </div>
+    </div>
+    <div class="main-area">
+        <div class="topbar">
+            <div><strong>{{ title }}</strong></div>
+            <div>
+                <span style="color:#78909c;margin-right:12px;">{{ username }}</span>
+                <a href="/auth/logout" class="layui-btn layui-btn-sm layui-btn-primary">退出</a>
+            </div>
+        </div>
+        <div class="content">
+            {% block content %}{% end %}
+        </div>
+    </div>
+</div>
+{% end %}

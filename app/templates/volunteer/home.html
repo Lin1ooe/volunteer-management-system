@@ -1,0 +1,46 @@
+{% extends "../layout.html" %}
+{% block content %}
+{% if profile and profile.get('audit_status') == 0 %}
+<div class="panel" style="border-color:#ffb74d;background:#fff8e1;">您的注册申请正在审核中，审核通过后可报名活动。</div>
+{% elif profile and profile.get('audit_status') == 2 %}
+<div class="panel" style="border-color:#ef5350;background:#ffebee;">注册审核未通过：{{ profile.get('audit_opinion') or '请联系管理员' }}</div>
+{% else %}
+<div class="stat-grid">
+    <div class="stat-card"><h3>{{ stats.get('total_hours', 0) }}</h3><p>累计服务时长(小时)</p></div>
+    <div class="stat-card"><h3>{{ profile.get('volunteer_no') or '-' }}</h3><p>志愿者编号</p></div>
+    <div class="stat-card"><h3>{{ stats.get('activity_count', 0) }}</h3><p>参与活动数</p></div>
+    <div class="stat-card"><h3>{{ stats.get('record_count', 0) }}</h3><p>服务记录数</p></div>
+</div>
+<div class="panel">
+    <h3>可报名活动</h3>
+    <table class="layui-table"><thead><tr><th>活动</th><th>时间</th><th>地点</th><th>报名</th></tr></thead><tbody>
+    {% for a in activities %}
+    <tr><td>{{ a.get('name') }}</td><td>{{ a.get('activity_time') }}</td><td>{{ a.get('location') }}</td><td>{{ a.get('current_count') }}/{{ a.get('recruit_count') }}</td></tr>
+    {% end %}
+    </tbody></table>
+    <a href="/volunteer/activities" class="layui-btn layui-btn-sm layui-bg-blue">查看更多活动</a>
+</div>
+<div class="panel">
+    <h3>我的服务记录</h3>
+    {% if records %}
+    <table class="layui-table"><thead><tr><th>活动</th><th>时间</th><th>地点</th><th>服务时长</th><th>累计时长</th><th>更新时间</th></tr></thead><tbody>
+    {% for r in records[:5] %}
+    <tr><td>{{ r.get('activity_name') }}</td><td>{{ r.get('activity_time') }}</td><td>{{ r.get('location') }}</td><td>{{ r.get('service_hours') }}h</td><td>{{ r.get('total_hours') }}h</td><td>{{ r.get('update_at') }}</td></tr>
+    {% end %}
+    </tbody></table>
+    <a href="/volunteer/records" class="layui-btn layui-btn-sm layui-bg-blue">查看全部记录</a>
+    <button class="layui-btn layui-btn-sm layui-bg-green" onclick="window.open('/api/record?action=export_cert')">导出志愿服务证书</button>
+    {% if certificates %}
+    <h4 style="margin-top:16px;">历史证书</h4>
+    <table class="layui-table"><thead><tr><th>证书编号</th><th>关联活动</th><th>生成时间</th><th>操作</th></tr></thead><tbody>
+    {% for c in certificates %}
+    <tr><td>{{ c.get('cert_no') }}</td><td>{{ c.get('activity_name') or '综合服务证书' }}</td><td>{{ c.get('generate_at') }}</td><td>{% if c.get('cert_path') %}<a href="/{{ c.get('cert_path') }}" target="_blank">下载</a>{% else %}-{% end %}</td></tr>
+    {% end %}
+    </tbody></table>
+    {% end %}
+    {% else %}
+    <p>暂无服务记录</p>
+    {% end %}
+</div>
+{% end %}
+{% end %}

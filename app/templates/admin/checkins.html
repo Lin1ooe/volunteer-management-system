@@ -1,0 +1,105 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div id="stats" style="margin-bottom:12px;color:#546e7a;"></div>
+    <div style="margin-bottom:12px;">
+        <select id="activityFilter" class="layui-input" style="width:220px;display:inline-block;">
+            <option value="">全部活动</option>
+        </select>
+        <input id="keyword" placeholder="搜索志愿者/手机" class="layui-input" style="width:200px;display:inline-block;">
+        <button class="layui-btn layui-btn-sm" onclick="load()">筛选</button>
+    </div>
+    <h4 style="margin-bottom:8px;">待签到志愿者（可代签）</h4>
+    <table class="layui-table" style="margin-bottom:20px;">
+        <thead><tr><th>志愿者</th><th>手机</th><th>活动</th><th>报名状态</th><th>操作</th></tr></thead>
+        <tbody id="pendingBody"></tbody>
+    </table>
+    <h4 style="margin-bottom:8px;">已签到待签退</h4>
+    <table class="layui-table" style="margin-bottom:20px;">
+        <thead><tr><th>志愿者</th><th>手机</th><th>活动</th><th>签到时间</th><th>操作</th></tr></thead>
+        <tbody id="checkedInBody"></tbody>
+    </table>
+    <h4 style="margin-bottom:8px;">签到签退记录</h4>
+    <table class="layui-table">
+        <thead><tr><th>志愿者</th><th>手机</th><th>活动</th><th>签到时间</th><th>签退时间</th><th>服务时长</th><th>状态</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var activities=[];
+    function statusText(r){
+        if(r.check_out_status===1) return '已签退';
+        return '已签到待签退';
+    }
+    function loadActivities(){
+        $.get('/api/activity?action=active', function(res){
+            if(res.code!==0) return;
+            activities=res.data.list||[];
+            var html='<option value="">全部活动</option>';
+            activities.forEach(function(a){
+                html+='<option value="'+a.id+'">'+a.name+'</option>';
+            });
+            $('#activityFilter').html(html);
+        });
+    }
+    window.load=function(){
+        $.get('/api/checkin', {keyword:$('#keyword').val()}, function(res){
+            if(res.code!==0) return;
+            var st=res.data.stats||{};
+            $('#stats').html('共 <b>'+(st.total||0)+'</b> 条 · 待签退 <b>'+(st.checked_in||0)+'</b> · 已完成 <b>'+(st.checked_out||0)+'</b>');
+            var html='';
+            (res.data.list||[]).forEach(function(r){
+                html+='<tr><td>'+r.volunteer_name+'</td><td>'+(r.phone||'-')+'</td><td>'+r.activity_name+'</td>'
+                    +'<td>'+(r.checkin_at||'-')+'</td><td>'+(r.checkout_at||'-')+'</td>'
+                    +'<td>'+(r.service_hours||0)+'h</td><td>'+statusText(r)+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="7">暂无签到记录</td></tr>');
+        });
+        loadPending();
+    };
+    function loadPending(){
+        $.get('/api/registration?action=pending_checkin', function(res){
+            if(res.code!==0) return;
+            var phtml='', chtml='';
+            var actId=$('#activityFilter').val();
+            var keyword=$('#keyword').val().trim();
+            (res.data.pending||[]).forEach(function(r){
+                if(actId && r.activity_id!=actId) return;
+                if(keyword && r.volunteer_name && r.volunteer_name.indexOf(keyword)===-1 && (r.phone||'').indexOf(keyword)===-1) return;
+                var audit=r.audit_status===1?'已通过':'待审核';
+                phtml+='<tr><td>'+r.volunteer_name+'</td><td>'+(r.phone||'-')+'</td><td>'+r.activity_name+'</td>'
+                    +'<td>'+audit+'</td>'
+                    +'<td>'+(r.audit_status===1?'<button class="layui-btn layui-btn-xs layui-bg-blue" onclick="adminCheckin('+r.volunteer_id+','+r.activity_id+')">代签签到</button>':'未通过审核')+'</td></tr>';
+            });
+            (res.data.checked_in||[]).forEach(function(r){
+                if(actId && r.activity_id!=actId) return;
+                if(keyword && r.volunteer_name && r.volunteer_name.indexOf(keyword)===-1 && (r.phone||'').indexOf(keyword)===-1) return;
+                chtml+='<tr><td>'+r.volunteer_name+'</td><td>'+(r.phone||'-')+'</td><td>'+r.activity_name+'</td>'
+                    +'<td>'+(r.checkin_at||'-')+'</td>'
+                    +'<td><button class="layui-btn layui-btn-xs layui-bg-orange" onclick="adminCheckout('+r.volunteer_id+','+r.activity_id+')">代签退</button></td></tr>';
+            });
+            $('#pendingBody').html(phtml||'<tr><td colspan="5">暂无待签到记录</td></tr>');
+            $('#checkedInBody').html(chtml||'<tr><td colspan="5">暂无待签退记录</td></tr>');
+        });
+    }
+    window.adminCheckin=function(vid, aid){
+        $.post('/api/checkin', {action:'admin_checkin', volunteer_id:vid, activity_id:aid, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg);
+            if(res.code===0){ load(); }
+        }, 'json');
+    };
+    window.adminCheckout=function(vid, aid){
+        $.post('/api/checkin', {action:'admin_checkout', volunteer_id:vid, activity_id:aid, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg);
+            if(res.code===0){ load(); }
+        }, 'json');
+    };
+    loadActivities();
+    load();
+});
+</script>
+{% end %}

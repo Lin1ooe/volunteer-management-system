@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block style %}
+<style>
+body { background: #f5f7fb; padding: 30px; }
+.reg-box { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 32px; border: 1px solid #e3e8ef; }
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 14px; color: #37474f; }
+.req { color: #f44336; margin-left: 2px; }
+.field-control input,
+.field-control select { transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
+.form-item.field-error .field-control input,
+.form-item.field-error .field-control select {
+    border-color: #f44336 !important;
+    background: #fff5f5 !important;
+    box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2) !important;
+}
+.form-item.field-error .file-wrap {
+    border-color: #f44336;
+    background: #fff5f5;
+    box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2);
+}
+.file-wrap {
+    position: relative; display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border: 1px solid #e3e8ef; border-radius: 8px; background: #fafbfc;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; cursor: pointer;
+}
+.file-wrap .file-input-native {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 2;
+}
+.file-upload-btn {
+    flex-shrink: 0; padding: 6px 14px; border-radius: 6px; background: #1e88e5; color: #fff; font-size: 13px;
+}
+.file-upload-name { flex: 1; font-size: 13px; color: #90a4ae; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-wrap.has-file .file-upload-name { color: #37474f; }
+.field-tip { display: none; font-size: 12px; color: #f44336; margin-top: 6px; line-height: 1.4; }
+.form-item.field-error .field-tip { display: block; }
+@keyframes field-shake {
+    0%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-8px); }
+    20% { transform: translateX(8px); }
+    30% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    50% { transform: translateX(-5px); }
+    60% { transform: translateX(5px); }
+    70% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+    90% { transform: translateX(-1px); }
+}
+.field-control.field-shake,
+.file-wrap.field-shake { animation: field-shake 0.6s ease; }
+</style>
+{% end %}
+{% block body %}
+<div class="reg-box">
+    <h2>志愿者注册</h2>
+    <p style="color:#78909c;">填写基本信息并上传证件，提交后等待管理员审核</p>
+    {% if error %}<div id="regErrorBanner" class="layui-bg-red" style="padding:10px;border-radius:8px;color:#fff;margin-bottom:12px;">{{ error }}</div>{% end %}
+    {% if success %}<div class="layui-bg-green" style="padding:10px;border-radius:8px;color:#fff;margin-bottom:12px;">{{ success }} <a href="/auth/login" style="color:#fff;text-decoration:underline;">去登录</a></div>{% end %}
+    <form id="regForm" method="post" action="/register" enctype="multipart/form-data" novalidate
+          data-error-fields='{{ error_fields_json }}' data-error-msg="{{ error or '' }}">
+        {% module xsrf_form_html() %}
+        <div class="layui-row layui-col-space16">
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="name">
+                    <label>姓名<span class="req">*</span></label>
+                    <div class="field-control"><input name="name" placeholder="请输入真实姓名" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="phone">
+                    <label>手机号（登录账号）<span class="req">*</span></label>
+                    <div class="field-control"><input name="phone" placeholder="11位手机号" class="layui-input" maxlength="11" inputmode="numeric"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="password">
+                    <label>密码<span class="req">*</span></label>
+                    <div class="field-control"><input name="password" type="password" placeholder="6-12位登录密码" class="layui-input" minlength="6" maxlength="12"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="gender">
+                    <label>性别<span class="req">*</span></label>
+                    <div class="field-control">
+                        <select name="gender" class="layui-input">
+                            <option value="">请选择性别</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="age">
+                    <label>年龄<span class="req">*</span></label>
+                    <div class="field-control"><input name="age" placeholder="请输入年龄" class="layui-input" maxlength="3" inputmode="numeric"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="id_number">
+                    <label>身份证号<span class="req">*</span></label>
+                    <div class="field-control"><input name="id_number" placeholder="18位身份证号" class="layui-input" maxlength="18"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md12">
+                <div class="form-item" data-field="skills">
+                    <label>技能特长</label>
+                    <div class="field-control"><input name="skills" placeholder="选填，如急救、外语等" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md12">
+                <div class="form-item" data-field="service_intent">
+                    <label>服务意向</label>
+                    <div class="field-control"><input name="service_intent" placeholder="选填，如社区服务、环保活动等" class="layui-input"></div>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="health_cert">
+                    <label>健康证明<span class="req">*</span></label>
+                    <label class="file-wrap field-control">
+                        <input type="file" name="health_cert" accept="image/*" class="file-input-native">
+                        <span class="file-upload-btn">选择图片</span>
+                        <span class="file-upload-name">请上传健康证明</span>
+                    </label>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+            <div class="layui-col-md6">
+                <div class="form-item" data-field="id_photo">
+                    <label>身份证照片<span class="req">*</span></label>
+                    <label class="file-wrap field-control">
+                        <input type="file" name="id_photo" accept="image/*" class="file-input-native">
+                        <span class="file-upload-btn">选择图片</span>
+                        <span class="file-upload-name">请上传身份证照片</span>
+                    </label>
+                    <p class="field-tip"></p>
+                </div>
+            </div>
+        </div>
+        <button type="submit" class="layui-btn layui-bg-blue" style="margin-top:20px;">提交注册</button>
+        <a href="/auth/login" class="layui-btn layui-btn-primary" style="margin-top:20px;">返回登录</a>
+    </form>
+</div>
+{% end %}
+{% block script %}
+<script>
+(function () {
+    var form = document.getElementById('regForm');
+    var idRe = /^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/;
+    var fieldMsgs = {
+        name: '请填写姓名',
+        phone: '手机号须为11位有效号码（以1开头）',
+        password: '密码须为6-12位',
+        gender: '请选择性别',
+        age: '年龄须为1-120之间的整数',
+        id_number: '身份证号格式不正确，请检查18位号码',
+        health_cert: '请上传健康证明图片',
+        id_photo: '请上传身份证照片'
+    };
+
+    function getVal(name) {
+        var el = form.elements[name];
+        return el ? (el.value || '').trim() : '';
+    }
+
+    function getFile(name) {
+        var el = form.elements[name];
+        return el && el.files && el.files.length > 0 ? el.files[0] : null;
+    }
+
+    function fieldItem(name) {
+        return form.querySelector('.form-item[data-field="' + name + '"]');
+    }
+
+    function shakeTarget(item) {
+        var target = item.querySelector('.field-control') || item.querySelector('.file-wrap');
+        if (!target) return;
+        target.classList.remove('field-shake');
+        void target.offsetWidth;
+        target.classList.add('field-shake');
+    }
+
+    function clearFieldError(name) {
+        var item = fieldItem(name);
+        if (!item) return;
+        item.classList.remove('field-error');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = '';
+        var target = item.querySelector('.field-control, .file-wrap');
+        if (target) target.classList.remove('field-shake');
+    }
+
+    function setFieldError(name, msg) {
+        var item = fieldItem(name);
+        if (!item) return;
+        item.classList.add('field-error');
+        var tip = item.querySelector('.field-tip');
+        if (tip) tip.textContent = msg || fieldMsgs[name] || '填写不正确';
+        shakeTarget(item);
+    }
+
+    function checkField(name) {
+        switch (name) {
+            case 'name':
+                return getVal('name') ? null : fieldMsgs.name;
+            case 'phone': {
+                var phone = getVal('phone');
+                if (!phone) return fieldMsgs.phone;
+                if (!/^1\d{10}$/.test(phone)) return fieldMsgs.phone;
+                return null;
+            }
+            case 'password': {
+                var pwd = getVal('password');
+                if (!pwd || pwd.length < 6 || pwd.length > 12) return fieldMsgs.password;
+                return null;
+            }
+            case 'gender':
+                return getVal('gender') ? null : fieldMsgs.gender;
+            case 'age': {
+                var ageStr = getVal('age');
+                if (!ageStr) return fieldMsgs.age;
+                var age = parseInt(ageStr, 10);
+                if (!/^\d+$/.test(ageStr) || isNaN(age) || age < 1 || age > 120) return fieldMsgs.age;
+                return null;
+            }
+            case 'id_number': {
+                var idn = getVal('id_number');
+                if (!idn) return fieldMsgs.id_number;
+                if (!idRe.test(idn)) return fieldMsgs.id_number;
+                return null;
+            }
+            case 'health_cert':
+                return getFile('health_cert') ? null : fieldMsgs.health_cert;
+            case 'id_photo':
+                return getFile('id_photo') ? null : fieldMsgs.id_photo;
+            default:
+                return null;
+        }
+    }
+
+    function validateAll() {
+        var names = ['name', 'phone', 'password', 'gender', 'age', 'id_number', 'health_cert', 'id_photo'];
+        var invalid = [];
+        names.forEach(clearFieldError);
+        names.forEach(function (name) {
+            var msg = checkField(name);
+            if (msg) {
+                invalid.push(name);
+                setFieldError(name, msg);
+            }
+        });
+        if (invalid.length) {
+            var first = fieldItem(invalid[0]);
+            if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return invalid.length === 0;
+    }
+
+    form.addEventListener('submit', function (e) {
+        if (!validateAll()) e.preventDefault();
+    });
+
+    ['name', 'phone', 'password', 'gender', 'age', 'id_number'].forEach(function (name) {
+        var el = form.elements[name];
+        if (!el) return;
+        el.addEventListener('blur', function () {
+            var msg = checkField(name);
+            if (msg) setFieldError(name, msg);
+            else clearFieldError(name);
+        });
+        el.addEventListener('input', function () { clearFieldError(name); });
+        el.addEventListener('change', function () { clearFieldError(name); });
+    });
+
+    function updateFileLabel(el) {
+        var wrap = el.closest('.file-wrap');
+        if (!wrap) return;
+        var nameEl = wrap.querySelector('.file-upload-name');
+        var placeholder = nameEl ? nameEl.getAttribute('data-placeholder') : '';
+        if (!nameEl) return;
+        if (!placeholder) {
+            placeholder = nameEl.textContent;
+            nameEl.setAttribute('data-placeholder', placeholder);
+        }
+        if (el.files && el.files.length) {
+            nameEl.textContent = el.files[0].name;
+            wrap.classList.add('has-file');
+        } else {
+            nameEl.textContent = placeholder;
+            wrap.classList.remove('has-file');
+        }
+    }
+
+    ['health_cert', 'id_photo'].forEach(function (name) {
+        var el = form.elements[name];
+        if (!el) return;
+        updateFileLabel(el);
+        el.addEventListener('change', function () {
+            updateFileLabel(el);
+            var msg = checkField(name);
+            if (msg) setFieldError(name, msg);
+            else clearFieldError(name);
+        });
+    });
+
+    // 服务端返回错误时，对应字段也抖动变红
+    try {
+        var serverFields = JSON.parse(form.getAttribute('data-error-fields') || '[]');
+        var serverMsg = form.getAttribute('data-error-msg') || '';
+        if (serverFields.length) {
+            serverFields.forEach(function (name) {
+                setFieldError(name, serverMsg || fieldMsgs[name]);
+            });
+            var first = fieldItem(serverFields[0]);
+            if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    } catch (e) {}
+})();
+</script>
+{% end %}

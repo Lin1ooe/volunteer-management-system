@@ -1,0 +1,97 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>个人资料</h3>
+    <form class="layui-form" lay-filter="profileForm">
+        <div class="layui-form-item">
+            <label class="layui-form-label">姓名</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" value="{{ profile.get('name') or '' }}" class="layui-input" required>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">手机号</label>
+            <div class="layui-input-block">
+                <input type="text" name="phone" value="{{ profile.get('phone') or '' }}" class="layui-input" required>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">性别</label>
+            <div class="layui-input-block">
+                <select name="gender">
+                    <option value="男" {% if profile.get('gender') == '男' %}selected{% end %}>男</option>
+                    <option value="女" {% if profile.get('gender') == '女' %}selected{% end %}>女</option>
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">出生日期</label>
+            <div class="layui-input-block">
+                <input type="text" name="birth_date" value="{{ profile.get('birth_date') or '' }}" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">学院</label>
+            <div class="layui-input-block">
+                <input type="text" name="college" value="{{ profile.get('college') or '' }}" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">专业</label>
+            <div class="layui-input-block">
+                <input type="text" name="major" value="{{ profile.get('major') or '' }}" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">年级</label>
+            <div class="layui-input-block">
+                <input type="text" name="grade" value="{{ profile.get('grade') or '' }}" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">技能特长</label>
+            <div class="layui-input-block">
+                <textarea name="skills" class="layui-textarea">{{ profile.get('skills') or '' }}</textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">服务意向</label>
+            <div class="layui-input-block">
+                <select name="service_intent" multiple>
+                    {% for opt in intent_options %}
+                    <option value="{{ opt }}" {% if opt in (profile.get('service_intent') or '') %}selected{% end %}>{{ opt }}</option>
+                    {% end %}
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">自我介绍</label>
+            <div class="layui-input-block">
+                <textarea name="intro" class="layui-textarea">{{ profile.get('intro') or '' }}</textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="save">保存修改</button>
+                <a href="/volunteer/home" class="layui-btn layui-btn-primary">返回</a>
+            </div>
+        </div>
+    </form>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer','form'], function(){
+    var $=layui.jquery, layer=layui.layer, form=layui.form, xsrf='{{ handler.xsrf_token }}';
+    form.on('submit(save)', function(data){
+        $.post('/api/volunteer/profile', {_xsrf:xsrf, ...data.field}, function(res){
+            layer.msg(res.msg);
+            if(res.code===0){
+                setTimeout(function(){location.href='/volunteer/home';}, 1500);
+            }
+        }, 'json');
+        return false;
+    });
+});
+</script>
+{% end %}

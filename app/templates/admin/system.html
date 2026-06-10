@@ -1,0 +1,40 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>数据库配置（默认 SQLite，可切换 MySQL）</h3>
+    <form id="dbForm" class="layui-form" style="margin-top:12px;">
+        <div class="layui-form-item">
+            <label>引擎</label>
+            <select name="engine" class="layui-input" style="width:200px;">
+                <option value="sqlite" {% if db_config.get('engine','sqlite')=='sqlite' %}selected{% end %}>SQLite（默认）</option>
+                <option value="mysql" {% if db_config.get('engine')=='mysql' %}selected{% end %}>MySQL</option>
+            </select>
+        </div>
+        <div class="layui-form-item"><input name="host" value="{{ db_config.get('host','127.0.0.1') }}" placeholder="MySQL Host" class="layui-input"></div>
+        <div class="layui-form-item"><input name="port" value="{{ db_config.get('port',3306) }}" placeholder="Port" class="layui-input"></div>
+        <div class="layui-form-item"><input name="user" value="{{ db_config.get('user','root') }}" placeholder="User" class="layui-input"></div>
+        <div class="layui-form-item"><input name="password" type="password" placeholder="Password" class="layui-input"></div>
+        <div class="layui-form-item"><input name="database" value="{{ db_config.get('database','volunteer_db') }}" placeholder="Database" class="layui-input"></div>
+        <button type="button" class="layui-btn layui-bg-blue" onclick="saveDb()">保存配置</button>
+    </form>
+</div>
+<div class="panel">
+    <h3>操作日志</h3>
+    <table class="layui-table"><thead><tr><th>用户</th><th>操作</th><th>详情</th><th>时间</th></tr></thead><tbody>
+    {% for log in logs %}
+    <tr><td>{{ log['username'] }}</td><td>{{ log['action'] }}</td><td>{{ log['detail'] }}</td><td>{{ log['create_at'] }}</td></tr>
+    {% end %}
+    </tbody></table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    window.saveDb=function(){
+        var d={_xsrf:xsrf}; $('#dbForm').serializeArray().forEach(function(i){ d[i.name]=i.value; });
+        $.post('/api/system', d, function(res){ layer.msg(res.msg); }, 'json');
+    };
+});
+</script>
+{% end %}

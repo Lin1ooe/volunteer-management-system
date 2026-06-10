@@ -1,0 +1,88 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <h3>评价志愿者</h3>
+    <p style="color:#78909c;margin-bottom:12px;">选择活动后，对已报名志愿者进行评分和评价</p>
+    <select id="activitySelect" class="layui-input" style="width:360px;display:inline-block;">
+        <option value="">请选择活动</option>
+    </select>
+    <button class="layui-btn layui-btn-sm layui-bg-blue" onclick="loadVolunteers()">加载志愿者</button>
+    <table class="layui-table" style="margin-top:16px;">
+        <thead><tr><th>志愿者</th><th>手机</th><th>评分(1-5)</th><th>评价内容</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+<div class="panel">
+    <h3>已提交评价</h3>
+    <table class="layui-table"><thead><tr><th>活动</th><th>志愿者</th><th>评分</th><th>评语</th><th>时间</th></tr></thead><tbody id="evalBody"></tbody></table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    var currentAid = 0;
+    var regMap = {};
+
+    function loadActivities(){
+        $.get('/api/activity', function(res){
+            if(res.code!==0) return;
+            var html='<option value="">请选择活动</option>';
+            (res.data.list||[]).forEach(function(a){
+                html+='<option value="'+a.id+'">'+a.name+'（'+a.activity_time+'）</option>';
+            });
+            $('#activitySelect').html(html);
+        });
+    }
+
+    function loadEvalHistory(){
+        $.get('/api/evaluation', function(res){
+            var html='';
+            (res.data.list||[]).forEach(function(e){
+                if(!e.organizer_score) return;
+                html+='<tr><td>'+e.activity_name+'</td><td>'+e.volunteer_name+'</td><td>'+e.organizer_score+'</td><td>'+(e.organizer_comment||'')+'</td><td>'+e.evaluate_at+'</td></tr>';
+            });
+            $('#evalBody').html(html||'<tr><td colspan="5">暂无评价记录</td></tr>');
+        });
+    }
+
+    window.loadVolunteers=function(){
+        currentAid = $('#activitySelect').val();
+        if(!currentAid){ layer.msg('请先选择活动'); return; }
+        $.get('/api/registration?activity_id='+currentAid, function(res){
+            if(res.code!==0){ layer.msg(res.msg||'加载失败'); return; }
+            regMap = {};
+            var html='';
+            (res.data||[]).forEach(function(r){
+                regMap[r.volunteer_id]=r;
+                html+='<tr><td>'+r.volunteer_name+'</td><td>'+r.phone+'</td>'
+                    +'<td><input class="layui-input score-'+r.volunteer_id+'" value="5" style="width:80px;"></td>'
+                    +'<td><input class="layui-input comment-'+r.volunteer_id+'" placeholder="填写评价" style="width:200px;"></td>'
+                    +'<td><button class="layui-btn layui-btn-xs" onclick="submitEval('+r.volunteer_id+')">提交评价</button></td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="5">该活动暂无报名志愿者</td></tr>');
+        });
+    };
+
+    window.submitEval=function(vid){
+        if(!currentAid){ layer.msg('请先选择活动'); return; }
+        var score = $('.score-'+vid).val() || 5;
+        var comment = $('.comment-'+vid).val() || '';
+        if(score<1 || score>5){ layer.msg('评分须在1-5之间'); return; }
+        $.post('/api/evaluation', {
+            activity_id: currentAid,
+            volunteer_id: vid,
+            organizer_score: score,
+            organizer_comment: comment,
+            _xsrf: xsrf
+        }, function(res){
+            layer.msg(res.msg);
+            if(res.code===0) loadEvalHistory();
+        }, 'json');
+    };
+
+    loadActivities();
+    loadEvalHistory();
+});
+</script>
+{% end %}

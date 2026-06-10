@@ -1,0 +1,49 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div id="stats" style="margin-bottom:12px;color:#546e7c;"></div>
+    <input id="keyword" placeholder="搜索志愿者/活动/手机" class="layui-input" style="width:220px;display:inline-block;">
+    <select id="aid" class="layui-input" style="width:280px;display:inline-block;"><option value="">全部活动</option></select>
+    <button class="layui-btn layui-btn-sm" onclick="load()">查询</button>
+    <table class="layui-table" style="margin-top:12px;">
+        <thead><tr><th>志愿者</th><th>手机</th><th>活动</th><th>报名时间</th><th>状态</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery'], function(){
+    var $=layui.jquery;
+    $.get('/api/activity', function(res){
+        var html='<option value="">全部活动</option>';
+        (res.data.list||[]).forEach(function(a){
+            html+='<option value="'+a.id+'">'+a.name+'</option>';
+        });
+        $('#aid').html(html);
+    });
+    window.load=function(){
+        var aid=$('#aid').val();
+        var url=aid?'/api/registration?activity_id='+aid:'/api/registration';
+        var params=aid?{}:{keyword:$('#keyword').val()};
+        $.get(url, params, function(res){
+            if(res.code!==0) return;
+            var rows=aid?(res.data||[]):(res.data.list||[]);
+            if(!aid && res.data.stats){
+                var st=res.data.stats;
+                $('#stats').html('报名总数 <b>'+st.total+'</b> · 有效 <b>'+st.active+'</b> · 已取消 <b>'+st.cancelled+'</b>');
+            }
+            var html='';
+            rows.forEach(function(r){
+                if(!aid && $('#keyword').val()){}
+                var st=r.status===1?'已报名':'已取消';
+                html+='<tr><td>'+r.volunteer_name+'</td><td>'+r.phone+'</td><td>'+r.activity_name+'</td>'
+                    +'<td>'+r.register_at+'</td><td>'+st+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="5">暂无报名</td></tr>');
+        });
+    };
+    load();
+});
+</script>
+{% end %}

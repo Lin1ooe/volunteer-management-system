@@ -1,0 +1,97 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div class="layui-row layui-col-space10" style="margin-bottom:12px;">
+        <div class="layui-col-md3">
+            <input id="keyword" placeholder="搜索活动名称/地点" class="layui-input">
+        </div>
+        <div class="layui-col-md2">
+            <select id="location" class="layui-input"><option value="">活动地点</option></select>
+        </div>
+        <div class="layui-col-md2">
+            <select id="duration" class="layui-input">
+                <option value="">服务时长</option>
+                <option value="short">2小时以下</option>
+                <option value="medium">2-4小时</option>
+                <option value="long">4小时以上</option>
+            </select>
+        </div>
+        <div class="layui-col-md2">
+            <button class="layui-btn layui-btn-sm" onclick="search()">筛选</button>
+            <button class="layui-btn layui-btn-sm layui-btn-primary" onclick="reset()">重置</button>
+        </div>
+    </div>
+    <table class="layui-table">
+        <thead><tr><th>活动</th><th>时间</th><th>地点</th><th>截止</th><th>人数</th><th>服务时长</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery','layer'], function(){
+    var $=layui.jquery, layer=layui.layer, xsrf='{{ handler.xsrf_token }}';
+    function loadOptions(){
+        $.get('/api/activity?action=options', function(res){
+            if(res.code!==0) return;
+            var html='<option value="">活动地点</option>';
+            (res.data.locations||[]).forEach(function(l){ html+='<option value="'+l+'">'+l+'</option>'; });
+            $('#location').html(html);
+        });
+    }
+    function load(params){
+        params = params || {};
+        $.get('/api/activity?action=open', params, function(res){
+            var html='';
+            (res.data||[]).forEach(function(a){
+                var full=(a.recruit_count&&a.current_count>=a.recruit_count);
+                var btn='';
+                if(a.registered){
+                    btn='<span style="color:#43a047;">已报名</span>';
+                } else if(full){
+                    btn='<span style="color:#90a4ae;">已满</span>';
+                } else {
+                    btn='<button class="layui-btn layui-btn-xs" onclick="reg('+a.id+')">报名</button>';
+                }
+                html+='<tr><td><a href="javascript:;" onclick="showDetail('+a.id+')">'+a.name+'</a></td>'
+                    +'<td>'+a.activity_time+'</td><td>'+a.location+'</td><td>'+a.deadline+'</td>'
+                    +'<td>'+(a.current_count||0)+'/'+(a.recruit_count||0)+'</td>'
+                    +'<td>'+(a.service_hours||2)+'h</td>'
+                    +'<td>'+(a.registered?'已报名':'可报名')+'</td><td>'+btn+'</td></tr>';
+            });
+            $('#tbody').html(html||'<tr><td colspan="8">暂无可报名活动</td></tr>');
+            window._acts=res.data||[];
+        });
+    }
+    window.showDetail=function(id){
+        var a=(window._acts||[]).find(function(x){return x.id===id;});
+        if(!a) return;
+        var html='<div style="padding:16px;line-height:1.8;">'
+            +'<p><b>任务说明：</b>'+(a.task_desc||'-')+'</p>'
+            +'<p><b>人员要求：</b>'+(a.personnel_req||'无特殊要求')+'</p>'
+            +'<p><b>服务时长：</b>'+(a.service_hours||2)+' 小时</p></div>';
+        layer.open({type:1, title:a.name, area:['480px','auto'], content:html});
+    };
+    window.reg=function(id){
+        $.post('/api/registration', {activity_id:id, _xsrf:xsrf}, function(res){
+            layer.msg(res.msg);
+            if(res.code===0) load();
+        }, 'json');
+    };
+    window.search=function(){
+        var dur=$('#duration').val();
+        var params={keyword:$('#keyword').val(), location:$('#location').val()};
+        if(dur==='short'){ params.max_hours=2; }
+        else if(dur==='medium'){ params.min_hours=2; params.max_hours=4; }
+        else if(dur==='long'){ params.min_hours=4; }
+        load(params);
+    };
+    window.reset=function(){
+        $('#keyword').val(''); $('#location').val(''); $('#duration').val('');
+        load();
+    };
+    loadOptions();
+    load();
+});
+</script>
+{% end %}

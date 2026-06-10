@@ -1,0 +1,64 @@
+{% extends "../layout.html" %}
+{% block content %}
+<div class="panel">
+    <div class="layui-row layui-col-space15" style="margin-bottom:16px;">
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#1E9FFF;">{{ stats.get('total', 0) }}</div>
+            <div style="color:#999;font-size:12px;">评价总数</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#5FB878;">{{ stats.get('avg_organizer_score', 0) }}</div>
+            <div style="color:#999;font-size:12px;">组织方评分（平均）</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#FFB800;">{{ stats.get('avg_volunteer_score', 0) }}</div>
+            <div style="color:#999;font-size:12px;">志愿者评分（平均）</div>
+        </div>
+        <div class="layui-col-md3" style="background:#fff;padding:16px;border-radius:4px;">
+            <div style="font-size:24px;font-weight:bold;color:#FF5722;">{{ stats.get('volunteer_eval_count', 0) }}</div>
+            <div style="color:#999;font-size:12px;">志愿者评价数</div>
+        </div>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;margin-bottom:16px;">
+        <h4 style="margin-bottom:12px;color:#1E9FFF;">改进建议</h4>
+        <div id="suggestions"></div>
+    </div>
+    <div style="background:#fff;padding:16px;border-radius:4px;margin-bottom:16px;">
+        <h4 style="margin-bottom:12px;">评价详情</h4>
+        <table class="layui-table">
+            <thead><tr><th>志愿者</th><th>活动</th><th>组织方评分</th><th>组织方评语</th><th>志愿者评分</th><th>志愿者评语</th><th>评价时间</th></tr></thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </div>
+</div>
+{% end %}
+{% block script %}
+<script>
+layui.use(['jquery'], function(){
+    var $=layui.jquery;
+    $.get('/api/evaluation?action=stats', function(res){
+        if(res.code!==0) return;
+        var st=res.data.stats||{};
+        $('.layui-col-md3:nth-child(1) div:first').text(st.total||0);
+        $('.layui-col-md3:nth-child(2) div:first').text(st.avg_organizer_score||0);
+        $('.layui-col-md3:nth-child(3) div:first').text(st.avg_volunteer_score||0);
+        $('.layui-col-md3:nth-child(4) div:first').text(st.volunteer_eval_count||0);
+        var suggestions=res.data.analysis.suggestions||[];
+        var sHtml='';
+        suggestions.forEach(function(s,idx){
+            sHtml+='<p style="padding:8px;border-left:4px solid #1E9FFF;margin-bottom:8px;">'+(idx+1)+'. '+s+'</p>';
+        });
+        $('#suggestions').html(sHtml);
+    });
+    $.get('/api/evaluation', function(res){
+        var html='';
+        (res.data.list||[]).forEach(function(e){
+            html+='<tr><td>'+e.volunteer_name+'</td><td>'+e.activity_name+'</td>'
+                +'<td>'+(e.organizer_score||'-')+'</td><td>'+(e.organizer_comment||'-')+'</td>'
+                +'<td>'+(e.volunteer_score||'-')+'</td><td>'+(e.volunteer_comment||'-')+'</td><td>'+e.evaluate_at+'</td></tr>';
+        });
+        $('#tbody').html(html||'<tr><td colspan="7">暂无评价</td></tr>');
+    });
+});
+</script>
+{% end %}
